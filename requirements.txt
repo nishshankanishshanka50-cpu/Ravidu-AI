@@ -1,0 +1,83 @@
+import gradio as gr
+from gradio_client import Client
+from moviepy.editor import VideoFileClip, concatenate_videoclips
+
+# 1. AI Chat Function (Free HuggingFace API)
+def chat_ai(user_message):
+    try:
+        client = Client("Qwen/Qwen2.5-72B-Instruct")
+        response = client.predict(
+            query=user_message,
+            history=[],
+            system_prompt="You are a helpful AI Assistant.",
+            api_name="/model_chat"
+        )
+        return response[1][0][1]
+    except:
+        return "⚠️ Chat API Error. Please try again!"
+
+# 2. 4K Photo Generation Function
+def generate_photo(prompt):
+    try:
+        client = Client("black-forest-labs/FLUX.1-schnell")
+        result = client.predict(
+            prompt=prompt, seed=0, randomize_seed=True,
+            width=1024, height=1024, num_inference_steps=4, api_name="/predict"
+        )
+        return result[0]
+    except:
+        return None
+
+# 3. AI Video Generation Function
+def generate_video(prompt):
+    try:
+        client = Client("Wan-AI/Wan2.1-T2V-1.3B")
+        result = client.predict(
+            prompt=prompt, api_name="/generate"
+        )
+        return result
+    except:
+        return None
+
+# 4. Video Editing Function (Stitching)
+def edit_videos(v1_path, v2_path):
+    try:
+        clip1 = VideoFileClip(v1_path)
+        clip2 = VideoFileClip(v2_path)
+        final_clip = concatenate_videoclips([clip1, clip2])
+        out_path = "final_edited_video.mp4"
+        final_clip.write_videofile(out_path, codec="libx264", audio_codec="aac")
+        return out_path
+    except:
+        return None
+
+# UI Architecture
+with gr.Blocks(theme=gr.themes.Soft()) as app:
+    gr.Markdown("# 🚀 ROVAK All-in-One AI Studio")
+    
+    with gr.Tab("💬 AI Chat"):
+        chat_input = gr.Textbox(label="Message AI")
+        chat_btn = gr.Button("Send")
+        chat_output = gr.Textbox(label="AI Response")
+        chat_btn.click(chat_ai, inputs=chat_input, outputs=chat_output)
+
+    with gr.Tab("🎨 4K Photo Generator"):
+        p_input = gr.Textbox(label="Photo Prompt")
+        p_btn = gr.Button("Generate 4K Photo")
+        p_output = gr.Image(label="Output Image")
+        p_btn.click(generate_photo, inputs=p_input, outputs=p_output)
+
+    with gr.Tab("🎬 Video Generator"):
+        v_input = gr.Textbox(label="Video Prompt")
+        v_btn = gr.Button("Generate Video")
+        v_output = gr.Video(label="Output Video")
+        v_btn.click(generate_video, inputs=v_input, outputs=v_output)
+
+    with gr.Tab("✂️ Video Editor"):
+        vid1 = gr.Video(label="Upload Video 1")
+        vid2 = gr.Video(label="Upload Video 2")
+        edit_btn = gr.Button("Join Videos")
+        edit_output = gr.Video(label="Edited Video")
+        edit_btn.click(edit_videos, inputs=[vid1, vid2], outputs=edit_output)
+
+app.launch()
